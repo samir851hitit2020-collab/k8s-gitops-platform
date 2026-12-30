@@ -1,16 +1,16 @@
 # Image tags below are updated by CI on every push to main.
 api:
-  tag: main
+  tag: sha-4ba2456
   replicas: 2
 worker:
-  tag: main
+  tag: sha-4ba2456
   maxReplicas: 2
 web:
-  tag: main
+  tag: sha-4ba2456
 canary:
-  enabled: false     # dev deploys straight away
+  enabled: false # dev deploys straight away
 loadgen:
   enabled: false
 ingress:
-  host: dev.example.invalid    # set by `make set-host`
+  host: dev.example.invalid # set by `make set-host`
   tls: true
