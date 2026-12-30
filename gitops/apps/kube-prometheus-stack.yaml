@@ -1,0 +1,55 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: monitoring }
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.13.1
+    helm:
+      releaseName: kube-prometheus-stack
+      valuesObject:
+        # k3s runs these control-plane parts inside one process and doesn't expose them; scraping would only raise false alerts.
+        kubeEtcd: { enabled: false }
+        kubeControllerManager: { enabled: false }
+        kubeScheduler: { enabled: false }
+        kubeProxy: { enabled: false }
+        alertmanager:
+          alertmanagerSpec: { resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 96Mi } } }
+        prometheus:
+          prometheusSpec:
+            retention: 2d
+            retentionSize: 3GB
+            scrapeInterval: 15s
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            resources: { requests: { cpu: 100m, memory: 400Mi }, limits: { memory: 1200Mi } }
+            storageSpec:
+              volumeClaimTemplate:
+                spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 5Gi } } }
+        grafana:
+          admin: { existingSecret: grafana-admin, userKey: admin-user, passwordKey: admin-password }
+          service: { type: NodePort, nodePort: 30300 }
+          resources: { requests: { cpu: 20m, memory: 128Mi }, limits: { memory: 384Mi } }
+          sidecar:
+            dashboards: { enabled: true, label: grafana_dashboard, searchNamespace: ALL }
+          additionalDataSources:
+            - name: Loki
+              type: loki
+              uid: loki
+              url: http://loki.monitoring.svc:3100
+              access: proxy
+        kube-state-metrics: { resources: { requests: { cpu: 10m, memory: 32Mi } } }
+        prometheus-node-exporter: { resources: { requests: { cpu: 10m, memory: 16Mi } } }
+        prometheusOperator: { resources: { requests: { cpu: 20m, memory: 64Mi } } }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 5m } }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

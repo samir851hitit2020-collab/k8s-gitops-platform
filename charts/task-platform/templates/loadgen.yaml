@@ -1,0 +1,29 @@
+{{- if .Values.loadgen.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  labels: { app.kubernetes.io/name: loadgen, app.kubernetes.io/part-of: task-platform }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: loadgen }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: loadgen, app.kubernetes.io/part-of: task-platform }
+    spec:
+      {{- include "tp.podSecurity" . | nindent 6 }}
+      containers:
+        - name: loadgen
+          image: {{ .Values.loadgen.image }}
+          command: [sh, -c]
+          args:
+            - |
+              while true; do
+                curl -s -o /dev/null http://api:8080/api/tasks?limit=5
+                curl -s -o /dev/null http://api:8080/api/version
+                sleep {{ .Values.loadgen.intervalSeconds }}
+              done
+          resources: { requests: { cpu: 5m, memory: 8Mi }, limits: { memory: 32Mi } }
+          {{- include "tp.containerSecurity" . | nindent 10 }}
+{{- end }}

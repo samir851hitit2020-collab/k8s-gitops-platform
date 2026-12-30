@@ -1,0 +1,16 @@
+# Image tags below are updated by CI on every push to main.
+api:
+  tag: main
+  replicas: 2
+worker:
+  tag: main
+  maxReplicas: 2
+web:
+  tag: main
+canary:
+  enabled: false     # dev deploys straight away
+loadgen:
+  enabled: false
+ingress:
+  host: dev.example.invalid    # set by `make set-host`
+  tls: true

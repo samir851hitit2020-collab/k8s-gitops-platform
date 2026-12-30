@@ -1,0 +1,18 @@
+# Image tags below change only through the "Promote to prod" workflow.
+api:
+  tag: main
+  replicas: 4        # 1 canary pod = 25% of traffic
+  faultRate: "0"
+worker:
+  tag: main
+  maxReplicas: 4
+web:
+  tag: main
+  replicas: 2
+canary:
+  enabled: true
+loadgen:
+  enabled: true      # steady traffic so the canary analysis has data
+ingress:
+  host: tasks.example.invalid  # set by `make set-host`
+  tls: true

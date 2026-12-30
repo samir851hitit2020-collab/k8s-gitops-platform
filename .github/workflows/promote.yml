@@ -1,0 +1,19 @@
+# Manual gate: copies the image tags running in dev to prod. Prod then rolls out as a canary.
+name: Promote dev to prod
+on: workflow_dispatch
+concurrency: { group: release, cancel-in-progress: false }
+permissions: { contents: write }
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          for app in api worker web; do
+            tag=$(yq ".$app.tag" gitops/envs/dev/values.yaml)
+            yq -i ".$app.tag = \"$tag\"" gitops/envs/prod/values.yaml
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "deploy(prod): promote $(yq '.api.tag' gitops/envs/dev/values.yaml)" || { echo "prod already matches dev"; exit 0; }
+          git push origin HEAD:main

@@ -1,0 +1,77 @@
+{{- $ctx := dict "root" . "name" "api" "tag" .Values.api.tag }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: api
+  labels: {{- include "tp.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: { app.kubernetes.io/name: api }
+  strategy:
+    {{- if .Values.canary.enabled }}
+    canary:
+      # No service mesh: traffic is split by pod count, so 1 canary pod of 4 = 25%.
+      steps:
+        - setWeight: 25
+        - analysis:
+            templates: [{ templateName: api-success-rate }]
+            args: [{ name: canary-hash, valueFrom: { podTemplateHashValue: Latest } }]
+        - setWeight: 50
+        - pause: { duration: 30s }
+        - analysis:
+            templates: [{ templateName: api-success-rate }]
+            args: [{ name: canary-hash, valueFrom: { podTemplateHashValue: Latest } }]
+    {{- else }}
+    canary: { steps: [] }
+    {{- end }}
+  template:
+    metadata:
+      labels: {{- include "tp.labels" $ctx | nindent 8 }}
+    spec:
+      {{- include "tp.podSecurity" . | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ include "tp.image" $ctx }}
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            {{- include "tp.appEnv" $ctx | nindent 12 }}
+            - name: FAULT_RATE
+              value: {{ .Values.api.faultRate | quote }}
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 3, failureThreshold: 40 }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- include "tp.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels: {{- include "tp.labels" $ctx | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: api }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: api-success-rate
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: success-rate
+      initialDelay: 30s
+      interval: 20s
+      count: 4
+      failureLimit: 1
+      successCondition: len(result) > 0 && result[0] >= {{ .Values.canary.successRate }}
+      provider:
+        prometheus:
+          address: {{ .Values.canary.prometheusUrl }}
+          query: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}",route!~"/healthz|/readyz|/metrics",status!~"5.."}[1m]))
+            /
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}",route!~"/healthz|/readyz|/metrics"}[1m]))

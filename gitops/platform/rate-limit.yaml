@@ -1,0 +1,6 @@
+# The demo API is public and unauthenticated, so cap requests per client IP.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata: { name: ratelimit, namespace: kube-system }
+spec:
+  rateLimit: { average: 20, burst: 40 }

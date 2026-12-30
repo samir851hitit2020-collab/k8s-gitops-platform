@@ -1,0 +1,52 @@
+imageRegistry: ghcr.io/samir851hitit2020-collab
+imagePrefix: k8s-gitops-platform
+secretName: platform-secrets   # created by bootstrap, never stored in git
+
+api:
+  tag: main
+  replicas: 2
+  faultRate: "0"               # set to e.g. "0.5" to demo an automatic canary rollback
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 192Mi } }
+
+canary:
+  enabled: true
+  successRate: "0.95"
+  prometheusUrl: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+
+worker:
+  tag: main
+  failRate: "0"
+  minReplicas: 0
+  maxReplicas: 3
+  queueLength: "5"             # target messages per worker
+  resources: { requests: { cpu: 100m, memory: 64Mi }, limits: { cpu: 500m, memory: 192Mi } }
+
+web:
+  tag: main
+  replicas: 1
+  resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+
+postgres:
+  image: postgres:17-alpine
+  storage: 2Gi
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+
+rabbitmq:
+  image: rabbitmq:4.1-management-alpine
+  storage: 1Gi
+  resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+
+loadgen:
+  enabled: false               # steady traffic so canary analysis has data
+  image: curlimages/curl:8.11.1
+  intervalSeconds: "0.5"
+
+ingress:
+  enabled: true
+  className: traefik
+  host: ""
+  tls: false
+  clusterIssuer: letsencrypt
+
+networkPolicies: true
+alerts: true

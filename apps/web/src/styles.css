@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6fb; color: #1d2433; }
+main { max-width: 960px; margin: 32px auto; padding: 0 16px; }
+header { display: flex; align-items: center; gap: 12px; } h1 { margin: 0; flex: 1; }
+.version { font-family: monospace; background: #1d2433; color: #fff; padding: 4px 10px; border-radius: 6px; }
+.actions { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+button { padding: 10px 14px; border: 0; border-radius: 6px; background: #326ce5; color: #fff; font-weight: 600; cursor: pointer; }
+.summary { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.error { color: #a33; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eef1f6; font-size: .9rem; }
+.status { padding: 2px 8px; border-radius: 10px; font-size: .8rem; background: #eee; }
+.status.PROCESSING, .status.RETRYING { background: #fff3cd; } .status.COMPLETED { background: #d4f5dd; } .status.FAILED { background: #f8d7da; }

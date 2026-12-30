@@ -1,0 +1,62 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: api
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: api } }
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      relabelings:
+        # Lets Prometheus queries tell canary pods from stable pods.
+        - sourceLabels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+          targetLabel: rollouts_pod_template_hash
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: worker
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: worker } }
+  endpoints: [{ port: metrics, path: /metrics, interval: 15s }]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rabbitmq
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: rabbitmq } }
+  endpoints: [{ port: metrics, path: /metrics, interval: 15s }]
+{{- if .Values.alerts }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: task-platform
+spec:
+  groups:
+    - name: task-platform
+      rules:
+        - alert: ApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",status=~"5..",route!~"/healthz|/readyz|/metrics"}[5m]))
+            / sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}",route!~"/healthz|/readyz|/metrics"}[5m])) > 0.05
+          for: 2m
+          labels: { severity: critical }
+          annotations: { summary: "API 5xx rate above 5% in {{ .Release.Namespace }}" }
+        - alert: TasksInDeadLetterQueue
+          expr: sum(rabbitmq_queue_messages{namespace="{{ .Release.Namespace }}",queue="tasks.dlq"}) > 0
+          for: 1m
+          labels: { severity: warning }
+          annotations: { summary: "Tasks failed 3 times and landed in tasks.dlq ({{ .Release.Namespace }})" }
+        - alert: QueueBacklog
+          expr: sum(rabbitmq_queue_messages_ready{namespace="{{ .Release.Namespace }}",queue="tasks"}) > 100
+          for: 10m
+          labels: { severity: warning }
+          annotations: { summary: "More than 100 tasks waiting for 10 minutes ({{ .Release.Namespace }})" }
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[10m]) > 3
+          labels: { severity: warning }
+          annotations: { summary: "{{ "{{" }} $labels.pod {{ "}}" }} restarted more than 3 times in 10 minutes" }
+{{- end }}

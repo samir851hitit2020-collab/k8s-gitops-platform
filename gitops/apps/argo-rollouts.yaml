@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-rollouts
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  destination: { server: https://kubernetes.default.svc, namespace: argo-rollouts }
+  source:
+    repoURL: https://argoproj.github.io/argo-helm
+    chart: argo-rollouts
+    targetRevision: 2.44.2
+    helm:
+      releaseName: argo-rollouts
+      valuesObject:
+        controller: { replicas: 1, resources: { requests: { cpu: 20m, memory: 64Mi } } }
+        dashboard:
+          enabled: true
+          service: { type: NodePort, nodePort: 31000 }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    retry: { limit: 10, backoff: { duration: 15s, factor: 2, maxDuration: 5m } }
+    syncOptions: [CreateNamespace=true]
